@@ -1,0 +1,18 @@
+# donnees fournies par le prof (trop lourd)
+datalake/
+
+# python
+__pycache__/
+*.pyc
+
+# spark / hive en local
+spark-warehouse/
+metastore_db/
+derby.log
+*.zip
+logs/
+
+.env
+.DS_Store
+.idea/
+.vscode/
