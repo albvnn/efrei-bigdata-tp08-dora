@@ -1,0 +1,52 @@
+# creation du namespace dora et des 5 tables du modele (detail dans docs/hbase_modele.md)
+# lancement : hbase shell -n hbase/01_create_tables.hbase
+#
+# relancable : une table qui existe deja n'est pas recreee. On ne fait jamais de drop ici,
+# sinon on perdrait l'historique des statuts de dora:app_status (VERSIONS => 5).
+# le vidage des tables avant import (truncate_preserve) est fait par scripts/04_load_hbase.sh.
+#
+# une seule famille par table, avec un nom d'une lettre : le nom de famille est stocke dans chaque cellule.
+
+def creer_si_absente(nom, *args)
+  if exists(nom)
+    puts "#{nom} : existe deja, rien a faire"
+  else
+    create(nom, *args)
+    puts "#{nom} : creee"
+  end
+end
+
+begin
+  create_namespace 'dora'
+  puts 'namespace dora : cree'
+rescue => e
+  puts 'namespace dora : existe deja'
+end
+
+# incident par identifiant, rowkey = incident_id (INC-<app_id>-<yyyyMMddHH>)
+creer_si_absente 'dora:incidents', {NAME => 'i', VERSIONS => 1}
+
+# dernier statut connu d'une appli, rowkey = app_id (12 lignes)
+# VERSIONS => 5 : chaque run ajoute une version, get ... {VERSIONS => 5} donne l'historique
+creer_si_absente 'dora:app_status', {NAME => 's', VERSIONS => 5}
+
+# evenements recents d'une appli, rowkey = app_id#reverse_ts#event_id
+# pre-split sur la premiere lettre de app_id pour repartir les 12 applis sur 5 regions :
+#   [debut, d) auth-service, billing-worker, crm-sync
+#   [d, i)     datalake-ingest, fraud-detector
+#   [i, n)     identity-portal, metrics-api, mobile-backend
+#   [n, r)     notification-api, payment-api
+#   [r, fin)   risk-engine, ticketing-api
+creer_si_absente 'dora:app_events', {NAME => 'e', VERSIONS => 1}, {SPLITS => ['d', 'i', 'n', 'r']}
+
+# recherche d'une requete, rowkey = request_id (req-YYYYMMDD-nnnnnnnn), 7 derniers jours
+creer_si_absente 'dora:requests', {NAME => 'r', VERSIONS => 1}
+
+# depassements SLA recents, rowkey = reverse_hour#app_id (le plus recent sort en premier au scan)
+creer_si_absente 'dora:sla_recent', {NAME => 'm', VERSIONS => 1}
+
+puts
+puts 'tables du namespace dora :'
+list_namespace_tables 'dora'
+
+exit
