@@ -51,7 +51,14 @@ STORED AS TEXTFILE
 LOCATION '${hivevar:ROOT}/raw/application_logs'
 TBLPROPERTIES ('skip.header.line.count'='1');
 
+-- attention a skip.header.line.count : il n'est respecte que si Hive lit les fichiers sans lancer de job
+-- (SELECT * ... LIMIT). Des qu'il y a un job (count, group by, join), le moteur mr du conteneur passe par
+-- CombineHiveInputFormat qui ignore cette propriete : l'en-tete de chaque csv est lu comme une ligne de donnees
+-- (900 090 lignes au lieu de 900 000, 10 001 par jour). Dans les requetes on filtre donc l'en-tete :
+--   WHERE event_id <> 'event_id'
+-- (SET hive.input.format=org.apache.hadoop.hive.ql.io.HiveInputFormat corrige aussi, mais 5 fois plus lent)
+
 -- verification apres MSCK REPAIR TABLE :
---   SHOW PARTITIONS dora.logs_raw;                          -- 90 partitions attendues
---   SELECT count(*) FROM dora.logs_raw;                     -- 900 000 lignes sur le jeu Docker
+--   SHOW PARTITIONS dora.logs_raw;                                           -- 90 partitions attendues
+--   SELECT count(*) FROM dora.logs_raw WHERE event_id <> 'event_id';         -- 900 000 lignes sur le jeu Docker
 --   SELECT * FROM dora.logs_raw WHERE year='2026' AND month='01' AND day='15' LIMIT 5;

@@ -97,9 +97,12 @@ LOCATION '${hivevar:ROOT}/reference/deployments'
 TBLPROPERTIES ('skip.header.line.count'='1');
 
 -- verification : 12, 6, 6, 12, 12, 48
---   SELECT 'applications', count(*) FROM dora.ref_applications
---   UNION ALL SELECT 'teams', count(*) FROM dora.ref_teams
---   UNION ALL SELECT 'team_budgets', count(*) FROM dora.ref_team_budgets
---   UNION ALL SELECT 'services', count(*) FROM dora.ref_services
---   UNION ALL SELECT 'sla_contracts', count(*) FROM dora.ref_sla_contracts
---   UNION ALL SELECT 'deployments', count(*) FROM dora.ref_deployments;
+-- meme piege que logs_raw (voir 02_raw_tables.sql) : un count(*) lance un job et compte l'en-tete du csv,
+-- on obtient 13, 7, 7, 13, 13, 49 sans le filtre sur la premiere colonne
+--   SELECT 'applications', count(*) FROM dora.ref_applications WHERE app_id <> 'app_id'
+--   UNION ALL SELECT 'teams', count(*) FROM dora.ref_teams WHERE team_id <> 'team_id'
+--   UNION ALL SELECT 'team_budgets', count(*) FROM dora.ref_team_budgets WHERE team_id <> 'team_id'
+--   UNION ALL SELECT 'services', count(*) FROM dora.ref_services WHERE service_name <> 'service_name'
+--   UNION ALL SELECT 'sla_contracts', count(*) FROM dora.ref_sla_contracts WHERE app_id <> 'app_id'
+--   UNION ALL SELECT 'deployments', count(*) FROM dora.ref_deployments WHERE deployment_id <> 'deployment_id';
+-- dans une jointure avec les logs, la ligne d'en-tete d'un referentiel ne matche aucun log, pas besoin de filtre
