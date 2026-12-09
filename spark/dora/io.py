@@ -31,12 +31,14 @@ def _filtre_dates(df, start, end):
 
 def read_logs(spark, paths, start=None, end=None, with_samples=False):
     """start et end au format yyyy-MM-dd, None = pas de limite"""
+    # colonne source : sert a departager les doublons (le jeu fourni passe avant le jeu de test)
     logs = _filtre_dates(_lire_logs_csv(spark, paths.raw_logs), start, end)
+    logs = logs.withColumn("source", F.lit("application_logs"))
 
     if with_samples:
         # lignes invalides ajoutees pour tester les regles de qualite (dossier raw/quality_samples)
         samples = _filtre_dates(_lire_logs_csv(spark, paths.quality_samples), start, end)
-        logs = logs.unionByName(samples)
+        logs = logs.unionByName(samples.withColumn("source", F.lit("quality_samples")))
 
     # obligatoire : spark refuse une requete qui ne lit que _corrupt_record sur un csv brut,
     # et le df est relu plusieurs fois ensuite (qualite, enrichissement)
