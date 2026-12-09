@@ -34,9 +34,13 @@ Puis dans le conteneur :
 cd ~/tp08
 ./scripts/00_check_env.sh
 ./scripts/01_load_hdfs.sh
+./scripts/02_run_spark.sh
 ```
 
+`02_run_spark.sh` passe ses arguments au pipeline, ex : `./scripts/02_run_spark.sh --start-date 2026-01-15 --end-date 2026-01-15`.
+Le log de chaque run est dans `logs/spark_<run_id>.log`.
+
 Sur le cluster, mêmes scripts : les variables de `conf/env.sh` se surchargent au lancement
-(ex : `HDFS_USER=monlogin SPARK_MASTER=yarn ./scripts/01_load_hdfs.sh`).
+(ex : `HDFS_USER=monlogin SPARK_MASTER=yarn ./scripts/02_run_spark.sh`).
 
 Projet en cours, le README sera complété au fur et à mesure.
