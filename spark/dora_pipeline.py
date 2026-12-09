@@ -9,6 +9,7 @@ from pyspark.sql import functions as F
 from dora.config import Paths
 from dora.enrich import enrich
 from dora.io import read_logs, read_refs
+from dora.kpis import kpi_app_daily, write_kpi
 from dora.quality import apply_quality, compter_motifs, write_rejects
 from dora.schemas import CORRUPT_COL
 from dora.session import build_spark
@@ -83,7 +84,12 @@ def main():
 
     ecrire_logs_enrichis(enriched, paths)
 
-    # la suite (kpis, incidents, dora...) arrive dans les prochains commits
+    # kpis : quelques milliers de lignes, cache pour ne pas refaire l'agregation entre l'ecriture et le count
+    kpi_app = kpi_app_daily(enriched).cache()
+    write_kpi(kpi_app, paths.kpi_app_daily)
+    print(f"kpi_app_daily : {kpi_app.count()} lignes -> {paths.kpi_app_daily}")
+
+    # la suite (incidents, dora...) arrive dans les prochains commits
     spark.stop()
 
 
