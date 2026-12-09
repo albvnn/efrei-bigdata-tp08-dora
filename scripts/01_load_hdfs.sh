@@ -31,6 +31,13 @@ fi
 echo "copie des referentiels..."
 hdfs dfs -put -f "$LOCAL_DATALAKE/reference/"* "$ROOT/reference/"
 
+# lignes invalides pour tester les regles de qualite (lues seulement avec --with-quality-samples)
+# dans un dossier a part : on ne modifie pas les donnees fournies dans raw/application_logs
+echo "copie des lignes de test qualite..."
+SAMPLES_DIR="$ROOT/raw/quality_samples/year=2026/month=02/day=28"
+hdfs dfs -mkdir -p "$SAMPLES_DIR"
+hdfs dfs -put -f "$PROJECT_DIR/tests/quality_samples/application_logs_bad.csv" "$SAMPLES_DIR/"
+
 echo
 hdfs dfs -count -v -h "$ROOT/raw" "$ROOT/reference" "$ROOT/processed" "$ROOT/audit"
 
