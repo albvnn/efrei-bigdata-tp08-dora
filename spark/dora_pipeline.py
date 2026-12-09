@@ -9,7 +9,7 @@ from pyspark.sql import functions as F
 from dora.config import Paths
 from dora.enrich import enrich
 from dora.io import read_logs, read_refs
-from dora.kpis import kpi_app_daily, write_kpi
+from dora.kpis import kpi_app_daily, kpi_team_daily, write_kpi
 from dora.quality import apply_quality, compter_motifs, write_rejects
 from dora.schemas import CORRUPT_COL
 from dora.session import build_spark
@@ -88,6 +88,10 @@ def main():
     kpi_app = kpi_app_daily(enriched).cache()
     write_kpi(kpi_app, paths.kpi_app_daily)
     print(f"kpi_app_daily : {kpi_app.count()} lignes -> {paths.kpi_app_daily}")
+
+    kpi_team = kpi_team_daily(enriched, refs).cache()
+    write_kpi(kpi_team, paths.kpi_team_daily)
+    print(f"kpi_team_daily : {kpi_team.count()} lignes -> {paths.kpi_team_daily}")
 
     # la suite (incidents, dora...) arrive dans les prochains commits
     spark.stop()
