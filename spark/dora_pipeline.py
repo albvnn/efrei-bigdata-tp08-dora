@@ -7,6 +7,7 @@ from datetime import date, datetime
 from pyspark.sql import functions as F
 
 from dora.config import Paths
+from dora.enrich import enrich
 from dora.io import read_logs, read_refs
 from dora.schemas import CORRUPT_COL
 from dora.session import build_spark
@@ -55,8 +56,37 @@ def main():
     for nom, df in refs.items():
         print(f"{nom} : {df.count()} lignes")
 
-    # la suite (qualite, enrichissement, kpis...) arrive dans les prochains commits
+    # en attendant apply_quality, on enleve juste les lignes illisibles avant l'enrichissement
+    valid = logs.filter(F.col(CORRUPT_COL).isNull())
+
+    # cache : enriched est relu par les kpis, les incidents et l'export hbase
+    enriched = enrich(valid, refs).cache()
+    nb_enriched = enriched.count()
+    nb_valid = valid.count()
+    print(f"logs enrichis : {nb_enriched} lignes (valides en entree : {nb_valid})")
+    if nb_enriched != nb_valid:
+        raise RuntimeError("les jointures ont change le nombre de lignes, cle de referentiel en double ?")
+
+    ecrire_logs_enrichis(enriched, paths)
+
+    # la suite (kpis, incidents, dora...) arrive dans les prochains commits
     spark.stop()
+
+
+def ecrire_logs_enrichis(enriched, paths):
+    # repartition sur event_date : chaque jour est dans une seule tache, donc 1 fichier par dossier
+    # (sans ca chaque tache ecrit un petit fichier dans chaque jour qu'elle contient)
+    # tri par app_id puis event_ts : les stats min/max du parquet permettent de sauter des pages
+    # sur un filtre app_id, et les fenetres par app (incidents) lisent deja dans l'ordre
+    # overwrite + partitionOverwriteMode dynamic (session.py) : seuls les jours du run sont remplaces
+    (
+        enriched.repartition("event_date")
+        .sortWithinPartitions("app_id", "event_ts")
+        .write.mode("overwrite")
+        .partitionBy("event_date")
+        .parquet(paths.logs_enriched)
+    )
+    print(f"ecrit dans {paths.logs_enriched}")
 
 
 if __name__ == "__main__":
