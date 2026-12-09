@@ -8,6 +8,7 @@ from pyspark.sql import functions as F
 
 from dora.config import Paths
 from dora.enrich import enrich
+from dora.incidents import detect_incidents, write_incidents
 from dora.io import read_logs, read_refs
 from dora.kpis import kpi_app_daily, kpi_team_daily, write_kpi
 from dora.quality import apply_quality, compter_motifs, write_rejects
@@ -93,7 +94,15 @@ def main():
     write_kpi(kpi_team, paths.kpi_team_daily)
     print(f"kpi_team_daily : {kpi_team.count()} lignes -> {paths.kpi_team_daily}")
 
-    # la suite (incidents, dora...) arrive dans les prochains commits
+    # incidents : cache car relus par les metriques dora et l'export hbase
+    incidents = detect_incidents(enriched, paths).cache()
+    write_incidents(incidents, paths)
+    nb_incidents = incidents.count()
+    print(f"incidents : {nb_incidents} -> {paths.incidents}")
+    for ligne in incidents.groupBy("detection", "priority").count().orderBy("detection", "priority").collect():
+        print(f"  {ligne['detection']} {ligne['priority']} : {ligne['count']}")
+
+    # la suite (metriques dora...) arrive dans les prochains commits
     spark.stop()
 
 

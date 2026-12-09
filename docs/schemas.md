@@ -205,7 +205,8 @@ Une ligne par jour et par équipe.
 
 ### incidents (Parquet, partition `event_month`)
 
-Une ligne par incident (heures anormales consécutives regroupées).
+Une ligne par incident : heures anormales consécutives regroupées, ou journée anormale entière
+(règles de détection en tête de `spark/dora/incidents.py`).
 
 | Colonne | Type |
 |---|---|
@@ -213,12 +214,14 @@ Une ligne par incident (heures anormales consécutives regroupées).
 | `app_id`, `team_id` | STRING |
 | `start_ts`, `end_ts` | TIMESTAMP |
 | `duration_h` | INT |
+| `detection` | STRING (`heure` ou `jour`) |
 | `nb_events` | BIGINT |
 | `error_rate` | DOUBLE |
 | `p95_rt`, `sla_ms` | INT |
+| `nb_error_logs` | BIGINT (logs de sévérité `ERROR`) |
 | `top_error_code`, `top_dependency` | STRING |
 | `build_version`, `deployment_id` | STRING |
-| `priority` | STRING (`P1`, `P2`, `P3`) |
+| `priority` | STRING (`P1` appli critical, `P2` high, `P3` sinon) |
 | `hdfs_path` | STRING (partition `logs_enriched` correspondante) |
 
 ### dora_metrics (Parquet, non partitionné)
