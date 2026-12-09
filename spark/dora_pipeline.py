@@ -9,6 +9,7 @@ from pyspark.sql import functions as F
 from dora.config import Paths
 from dora.enrich import enrich
 from dora.io import read_logs, read_refs
+from dora.quality import apply_quality, compter_motifs, write_rejects
 from dora.schemas import CORRUPT_COL
 from dora.session import build_spark
 
@@ -56,13 +57,26 @@ def main():
     for nom, df in refs.items():
         print(f"{nom} : {df.count()} lignes")
 
-    # en attendant apply_quality, on enleve juste les lignes illisibles avant l'enrichissement
-    valid = logs.filter(F.col(CORRUPT_COL).isNull())
+    # qualite : les lignes rejetees partent dans audit/rejects avec leur motif, le reste continue
+    valid, rejects, alerts = apply_quality(logs, refs, args.run_id)
+    nb_valid = valid.count()
+    write_rejects(rejects, paths, args.run_id)
+    nb_rejects = rejects.count()
+    print(f"qualite : {nb_valid} valides, {nb_rejects} rejetees -> {paths.rejects(args.run_id)}")
+    if nb_valid + nb_rejects != nb_logs:
+        raise RuntimeError(f"valides + rejetees = {nb_valid + nb_rejects}, attendu {nb_logs}")
+    for motif, nb in compter_motifs(rejects).items():
+        if nb:
+            print(f"  rejet {motif} : {nb}")
+    for alerte, nb in alerts.items():
+        print(f"  alerte {alerte} : {nb}")
+
+    # les lignes controlees sont en cache dans apply_quality, plus besoin du brut
+    logs.unpersist()
 
     # cache : enriched est relu par les kpis, les incidents et l'export hbase
     enriched = enrich(valid, refs).cache()
     nb_enriched = enriched.count()
-    nb_valid = valid.count()
     print(f"logs enrichis : {nb_enriched} lignes (valides en entree : {nb_valid})")
     if nb_enriched != nb_valid:
         raise RuntimeError("les jointures ont change le nombre de lignes, cle de referentiel en double ?")

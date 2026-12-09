@@ -114,3 +114,24 @@ def compter_alertes(valid, refs):
     ]
     ligne = df.agg(*sommes).first()
     return {code: (ligne[code] or 0) for code in ALERTES}
+
+
+def write_rejects(rejects, paths, run_id):
+    # un dossier par run : audit/rejects/run_id=<id>, on garde l'historique de tous les runs
+    # run_id est deja dans le nom du dossier, spark et hive le retrouvent comme colonne de partition
+    # peu de lignes (0 sur le jeu fourni) : coalesce(1) pour un seul fichier
+    rejects.drop("run_id").coalesce(1).write.mode("overwrite").parquet(paths.rejects(run_id))
+
+
+def compter_motifs(rejects):
+    # une ligne peut avoir plusieurs motifs ("INVALID_STATUS|NEGATIVE_VALUE"), on les compte chacun
+    lignes = (
+        rejects.select(F.explode(F.split("reject_reason", r"\|")).alias("motif"))
+        .groupBy("motif")
+        .count()
+        .collect()
+    )
+    nb = {code: 0 for code in REJETS}
+    for r in lignes:
+        nb[r.motif] = r["count"]
+    return nb
