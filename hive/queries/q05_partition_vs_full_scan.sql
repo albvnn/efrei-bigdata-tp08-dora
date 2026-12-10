@@ -24,7 +24,7 @@ WHERE year = '2026' AND month = '01' AND day = '15'
   AND event_id <> 'event_id';
 
 -- resultat attendu : 10 000 evenements
--- resultat observe : a completer (nb_5xx, duree beeline)
+-- resultat observe : 10 000 evenements, 772 en 5xx, ~16 s
 
 -- B. sans pruning : meme jour, mais filtre sur event_date -> 90 partitions lues (90 fichiers, ~293 Mo)
 SELECT count(*)                                                            AS nb_events,
@@ -33,7 +33,8 @@ FROM dora.logs_raw
 WHERE event_date = DATE '2026-01-15';
 
 -- resultat attendu : les memes chiffres que A
--- resultat observe : a completer (duree beeline, attendue nettement plus longue que A)
+-- resultat observe : memes chiffres en ~18 s, a peine plus que A. Sur 293 Mo, c'est le lancement du job mr
+-- qui prend presque tout le temps : l'ecart se verrait sur un vrai volume (cluster).
 
 -- preuve dans le plan : EXPLAIN DEPENDENCY liste les partitions en entree (input_partitions)
 -- A : une seule entree, dora@logs_raw@year=2026/month=01/day=15
@@ -46,7 +47,7 @@ EXPLAIN DEPENDENCY
 SELECT count(*) FROM dora.logs_raw
 WHERE event_date = DATE '2026-01-15';
 
--- resultat observe : a completer (nombre d'elements dans input_partitions pour A et B)
+-- resultat observe : 1 element dans input_partitions pour A (year=2026/month=01/day=15), 90 pour B
 --
 -- conclusion : toujours filtrer sur year/month/day dans logs_raw. C'est pour ca qu'en zone processed,
 -- logs_enriched est partitionnee directement par event_date (voir docs/partitionnement.md) :

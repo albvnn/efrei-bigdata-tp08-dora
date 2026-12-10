@@ -49,7 +49,8 @@ Logs : `logs/run_all_<run_id>.log` et `logs/spark_<run_id>.log`.
 Pour travailler dans le conteneur : `docker exec -it -u hadoop tp-hadoop bash`, puis `cd ~/tp08`.
 
 Si le driver Spark est tué faute de mémoire (tous les services partagent la mémoire du conteneur) :
-`SPARK_MASTER="local[2]" SPARK_DRIVER_MEMORY=900m ./scripts/run_all.sh`.
+`SPARK_MASTER="local[2]" SPARK_DRIVER_MEMORY=900m ./scripts/run_all.sh`, et `700m` si ça ne suffit toujours pas.
+Avec 8 Go pour Docker et aucun autre conteneur lancé, les réglages par défaut passent (run complet en ~3 min).
 
 ## Lancer sur le cluster (3 commandes)
 

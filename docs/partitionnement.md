@@ -120,17 +120,17 @@ Réglages de la session Spark (`spark/dora/session.py`) et choix dans le pipelin
 
 ### Nombre de fichiers par sortie
 
-Valeurs attendues sur Docker. Le nombre réel est compté à chaque run par le résumé d'exécution (`audit/runs/`),
-on reportera ici les chiffres d'un vrai run.
+Valeurs attendues sur Docker, et nombre réel compté par le résumé d'exécution (`audit/runs/`) d'un run complet
+(`run_all.sh` lancé depuis un clone neuf du dépôt).
 
 | Sortie | Partitions | Fichiers attendus | Fichiers mesurés |
 |---|---:|---:|---:|
-| `logs_enriched` | 90 | ~90 | à compléter |
-| `kpi_app_daily` | 3 | 3 | à compléter |
-| `kpi_team_daily` | 3 | 3 | à compléter |
-| `incidents` | 3 | 3 | à compléter |
-| `dora_metrics` | – | 1 | à compléter |
-| `audit/rejects` (un run) | 1 | 1 | à compléter |
+| `logs_enriched` | 90 | ~90 | 90 (89 Mo, ~1 Mo par fichier) |
+| `kpi_app_daily` | 3 | 3 | 3 |
+| `kpi_team_daily` | 3 | 3 | 3 |
+| `incidents` | 3 | 3 | 3 |
+| `dora_metrics` | – | 1 | 1 |
+| `audit/rejects` (un run) | 1 | 1 | 1 |
 
 ## 6. Passage au cluster
 

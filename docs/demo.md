@@ -5,7 +5,8 @@ avec les durées indiquées.
 
 ## Avant la démo (à faire avant d'arriver)
 
-1. Conteneur démarré et `healthy`, projet copié dans `~/tp08` (voir README).
+1. Conteneur démarré et `healthy`, projet copié dans `~/tp08` (voir README), et les autres conteneurs Docker arrêtés
+   (Spark, Hive et HBase se partagent la mémoire du conteneur).
 2. Un run complet déjà passé, pour que Hive et HBase soient remplis :
 
    ```bash
@@ -27,7 +28,8 @@ avec les durées indiquées.
    - terminal 3 : `hbase shell` déjà ouvert.
 5. Les slides ouvertes, et des captures d'écran des résultats en secours (`docs/resultats.md` contient déjà tous les chiffres).
 
-Si Spark manque de mémoire pendant la démo : `SPARK_MASTER="local[2]" SPARK_DRIVER_MEMORY=900m` devant la commande.
+Si Spark manque de mémoire pendant la démo : `SPARK_MASTER="local[2]" SPARK_DRIVER_MEMORY=900m` devant la commande,
+`700m` en dernier recours.
 
 ## Déroulé
 
@@ -102,7 +104,8 @@ est une alerte et pas un rejet, sinon on perdait la moitié des données.
 hdfs dfs -ls $ROOT/processed/logs_enriched | head -4
 ```
 
-Puis dans beeline (requêtes sans job MapReduce, réponse en ~1 s) :
+Puis dans beeline (les deux premières répondent en moins d'une seconde, sans job MapReduce ; la troisième en lance un
+à cause du `ORDER BY`, ~16 s) :
 
 ```sql
 -- KPIs des 6 equipes un jour de pic (le 7 : pic connu de payment-api)
@@ -180,6 +183,6 @@ hdfs dfs -rm -r -skipTrash /user/hadoop/datalake_demo
 | Problème | Réaction |
 |---|---|
 | un service ne répond pas | `./scripts/00_check_env.sh` dit lequel ; montrer les captures de `docs/resultats.md` |
-| Spark tué (mémoire) | relancer avec `SPARK_MASTER="local[2]" SPARK_DRIVER_MEMORY=900m` |
+| Spark tué (mémoire) | relancer avec `SPARK_MASTER="local[2]" SPARK_DRIVER_MEMORY=900m` (ou `700m`) |
 | Hive renvoie 0 ligne | partitions non déclarées : `beeline ... -f hive/99_repair_partitions.sql` |
 | HBase vide | `./scripts/04_load_hbase.sh` (~1 min 45), sinon captures |
