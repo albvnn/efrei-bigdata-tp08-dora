@@ -9,6 +9,7 @@ from pyspark.sql import functions as F
 from dora.audit import RunAudit
 from dora.config import Paths
 from dora.enrich import enrich
+from dora.hbase_export import export_for_hbase
 from dora.incidents import detect_incidents, write_incidents
 from dora.io import read_logs, read_refs
 from dora.kpis import kpi_app_daily, kpi_team_daily, write_kpi
@@ -125,6 +126,14 @@ def run(spark, args, paths, audit):
     audit.output(spark, "incidents", paths.incidents, nb_incidents)
     for ligne in incidents.groupBy("detection", "priority").count().orderBy("detection", "priority").collect():
         print(f"  {ligne['detection']} {ligne['priority']} : {ligne['count']}")
+
+    # fichiers TSV pour hbase (charges ensuite par scripts/04_load_hbase.sh) : seulement les acces rapides,
+    # pas une copie des logs. --skip-hbase-export pour un run de test sans hbase
+    if args.skip_hbase_export:
+        print("export hbase : ignore (--skip-hbase-export)")
+    else:
+        for table, nb in export_for_hbase(enriched, incidents, kpi_app, paths, args.run_id).items():
+            audit.output(spark, f"hbase_{table}", paths.hbase_export(table), nb)
 
     # la suite (metriques dora...) arrive dans les prochains commits
 
