@@ -40,7 +40,17 @@ cd ~/tp08
 `02_run_spark.sh` passe ses arguments au pipeline, ex : `./scripts/02_run_spark.sh --start-date 2026-01-15 --end-date 2026-01-15`.
 Le log de chaque run est dans `logs/spark_<run_id>.log`.
 
+Pour tout relancer d'un coup (check, HDFS, Spark, Hive, HBase puis contrôle des partitions) :
+
+```bash
+./scripts/run_all.sh
+./scripts/run_all.sh --start-date 2026-01-15 --end-date 2026-01-15
+```
+
+Il prend les mêmes arguments que `02_run_spark.sh`, s'arrête à la première étape en erreur et affiche la durée de chaque étape.
+Avec `--skip-hbase-export` l'étape HBase est sautée. Log complet dans `logs/run_all_<run_id>.log`.
+
 Sur le cluster, mêmes scripts : les variables de `conf/env.sh` se surchargent au lancement
-(ex : `HDFS_USER=monlogin SPARK_MASTER=yarn ./scripts/02_run_spark.sh`).
+(ex : `HDFS_USER=monlogin SPARK_MASTER=yarn ./scripts/run_all.sh`).
 
 Projet en cours, le README sera complété au fur et à mesure.
