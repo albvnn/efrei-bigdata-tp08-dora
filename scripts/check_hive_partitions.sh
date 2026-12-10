@@ -14,6 +14,12 @@ source "$(dirname "$0")/../conf/env.sh"
 # couples "table hive|dossier sous \$ROOT" : ajouter ici chaque nouvelle table partitionnee
 TABLES=(
   "dora.logs_raw|raw/application_logs"
+  "dora.logs_enriched|processed/logs_enriched"
+  "dora.kpi_app_daily|processed/kpi_app_daily"
+  "dora.kpi_team_daily|processed/kpi_team_daily"
+  "dora.incidents|processed/incidents"
+  "dora.audit_rejects|audit/rejects"
+  "dora.audit_runs|audit/runs"
 )
 
 CHECK_ID=$(date +%Y%m%d_%H%M%S)
