@@ -1,0 +1,45 @@
+# requetes de demonstration HBase, une par cas d'acces (detail dans docs/hbase_modele.md)
+# lancement : hbase shell -n hbase/02_demo_queries.hbase
+# prerequis : scripts/04_load_hbase.sh deja passe
+#
+# les identifiants sont des valeurs reelles sorties d'un run complet sur le jeu Docker (90 jours)
+# si les donnees changent, en reprendre dans processed/hbase_export/<table>/ :
+#   hdfs dfs -cat $ROOT/processed/hbase_export/incidents/part-* | cut -f1 | head
+
+# 1. incident par identifiant (get direct sur la rowkey)
+#    pic d'erreurs connu de payment-api le 7 de chaque mois, detecte au niveau du jour (24 h, P1)
+get 'dora:incidents', 'INC-payment-api-2026020700'
+
+#    incident detecte au niveau de l'heure (une heure anormale)
+get 'dora:incidents', 'INC-payment-api-2026021505'
+
+# 2. dernier statut connu d'une appli, puis l'historique des 5 derniers runs
+#    (une version par run de 04_load_hbase.sh, app_status n'est jamais videe)
+get 'dora:app_status', 'payment-api'
+get 'dora:app_status', 'payment-api', {COLUMN => 's:error_rate', VERSIONS => 5}
+
+# 3. evenements recents d'une appli (WARN, ERROR ou SLA depasse, 7 derniers jours)
+#    rowkey app_id#reverse_ts#event_id : scan sur le prefixe, le plus recent sort en premier
+#    STOPROW 'payment-api$' : '$' est le caractere juste apres '#' en ASCII, donc la fin du prefixe
+scan 'dora:app_events', {STARTROW => 'payment-api#', STOPROW => 'payment-api$', LIMIT => 10}
+
+#    meme scan en ne lisant que quelques colonnes
+scan 'dora:app_events', {STARTROW => 'payment-api#', STOPROW => 'payment-api$', LIMIT => 5, COLUMNS => ['e:event_ts', 'e:severity', 'e:status_code', 'e:request_id']}
+
+# 4. retrouver une requete par son request_id (ici une 502 de fraud-detector)
+#    hdfs_path donne la partition logs_enriched ou relire le detail complet
+get 'dora:requests', 'req-20260222-00000011'
+
+# 5. depassements SLA recents, toutes applis : rowkey reverse_hour#app_id
+#    un scan sans borne donne directement les heures les plus recentes
+scan 'dora:sla_recent', {LIMIT => 10}
+
+#    pour une seule heure : prefixe reverse_hour (ici 2026-02-28 23:00 UTC)
+scan 'dora:sla_recent', {STARTROW => '8227680399#', STOPROW => '8227680399$'}
+
+# volume de chaque table : on reste loin des 900 000 logs (pas de copie complete)
+count 'dora:incidents'
+count 'dora:app_status'
+count 'dora:sla_recent'
+
+exit
