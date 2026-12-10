@@ -53,7 +53,7 @@ WHERE event_id <> 'event_id'
 GROUP BY coalesce(nullif(error_code, ''), '(sans code)')
 ORDER BY nb_5xx DESC;
 
--- resultat observe : 71 525 erreurs 5xx au total
+-- resultat observe : 71 619 erreurs 5xx au total
 --   (sans code)       35 647  49,8 %
 --   TIMEOUT            9 013  12,6 %
 --   DEPENDENCY_DOWN    9 003  12,6 %

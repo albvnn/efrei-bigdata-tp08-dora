@@ -99,7 +99,7 @@ Un fichier par partition partout : pas de petits fichiers (voir `docs/partitionn
 | `dora_deployments` | 6,2 Ko |
 | `dora_metrics` | 5,4 Ko |
 
-Les 293 Mo de CSV deviennent 85 Mo de Parquet snappy pour `logs_enriched`, alors que la table a 51 colonnes
+Les 293 Mo de CSV deviennent 85 Mo de Parquet snappy pour `logs_enriched`, alors que la table a 50 colonnes
 au lieu de 30 (les colonnes ajoutées par les référentiels se répètent beaucoup et se compressent très bien).
 
 Exemple de partition (`hdfs dfs -ls -R processed/incidents`) :
