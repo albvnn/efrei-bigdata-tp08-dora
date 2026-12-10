@@ -6,6 +6,7 @@ from datetime import date, datetime
 
 from pyspark.sql import functions as F
 
+from dora.audit import RunAudit
 from dora.config import Paths
 from dora.enrich import enrich
 from dora.incidents import detect_incidents, write_incidents
@@ -45,14 +46,31 @@ def parse_args():
 def main():
     args = parse_args()
     paths = Paths(args.root)
-    spark = build_spark(f"dora_pipeline_{args.run_id}")
+    audit = RunAudit(args.run_id, args)
+    spark = None
+    # try/finally : le resume du run est ecrit dans audit/runs meme si une etape plante
+    try:
+        spark = build_spark(f"dora_pipeline_{args.run_id}")
+        audit.start(spark)
+        run(spark, args, paths, audit)
+        audit.success()
+    except Exception as e:
+        audit.failed(e)
+        raise
+    finally:
+        audit.write(spark, paths)
+        if spark is not None:
+            spark.stop()
 
+
+def run(spark, args, paths, audit):
     print(f"run {args.run_id} : {args.root} du {args.start_date or 'debut'} au {args.end_date or 'fin'}")
 
     logs = read_logs(spark, paths, args.start_date, args.end_date, args.with_quality_samples)
     refs = read_refs(spark, paths)
 
     nb_logs = logs.count()
+    audit.count("rows_read", nb_logs)
     nb_jours = logs.select("year", "month", "day").distinct().count()
     nb_corrompues = logs.filter(F.col(CORRUPT_COL).isNotNull()).count()
     print(f"logs : {nb_logs} lignes sur {nb_jours} jours, {nb_corrompues} illisibles")
@@ -65,13 +83,12 @@ def main():
     write_rejects(rejects, paths, args.run_id)
     nb_rejects = rejects.count()
     print(f"qualite : {nb_valid} valides, {nb_rejects} rejetees -> {paths.rejects(args.run_id)}")
+    audit.count("rows_valid", nb_valid)
+    audit.count("rows_rejected", nb_rejects)
+    audit.quality(compter_motifs(rejects), alerts)
+    audit.output(spark, "rejects", paths.rejects(args.run_id), nb_rejects)
     if nb_valid + nb_rejects != nb_logs:
         raise RuntimeError(f"valides + rejetees = {nb_valid + nb_rejects}, attendu {nb_logs}")
-    for motif, nb in compter_motifs(rejects).items():
-        if nb:
-            print(f"  rejet {motif} : {nb}")
-    for alerte, nb in alerts.items():
-        print(f"  alerte {alerte} : {nb}")
 
     # les lignes controlees sont en cache dans apply_quality, plus besoin du brut
     logs.unpersist()
@@ -79,31 +96,37 @@ def main():
     # cache : enriched est relu par les kpis, les incidents et l'export hbase
     enriched = enrich(valid, refs).cache()
     nb_enriched = enriched.count()
+    audit.count("rows_enriched", nb_enriched)
     print(f"logs enrichis : {nb_enriched} lignes (valides en entree : {nb_valid})")
     if nb_enriched != nb_valid:
         raise RuntimeError("les jointures ont change le nombre de lignes, cle de referentiel en double ?")
 
     ecrire_logs_enrichis(enriched, paths)
+    audit.output(spark, "logs_enriched", paths.logs_enriched, nb_enriched)
 
     # kpis : quelques milliers de lignes, cache pour ne pas refaire l'agregation entre l'ecriture et le count
     kpi_app = kpi_app_daily(enriched).cache()
     write_kpi(kpi_app, paths.kpi_app_daily)
-    print(f"kpi_app_daily : {kpi_app.count()} lignes -> {paths.kpi_app_daily}")
+    nb_kpi_app = kpi_app.count()
+    print(f"kpi_app_daily : {nb_kpi_app} lignes -> {paths.kpi_app_daily}")
+    audit.output(spark, "kpi_app_daily", paths.kpi_app_daily, nb_kpi_app)
 
     kpi_team = kpi_team_daily(enriched, refs).cache()
     write_kpi(kpi_team, paths.kpi_team_daily)
-    print(f"kpi_team_daily : {kpi_team.count()} lignes -> {paths.kpi_team_daily}")
+    nb_kpi_team = kpi_team.count()
+    print(f"kpi_team_daily : {nb_kpi_team} lignes -> {paths.kpi_team_daily}")
+    audit.output(spark, "kpi_team_daily", paths.kpi_team_daily, nb_kpi_team)
 
     # incidents : cache car relus par les metriques dora et l'export hbase
     incidents = detect_incidents(enriched, paths).cache()
     write_incidents(incidents, paths)
     nb_incidents = incidents.count()
     print(f"incidents : {nb_incidents} -> {paths.incidents}")
+    audit.output(spark, "incidents", paths.incidents, nb_incidents)
     for ligne in incidents.groupBy("detection", "priority").count().orderBy("detection", "priority").collect():
         print(f"  {ligne['detection']} {ligne['priority']} : {ligne['count']}")
 
     # la suite (metriques dora...) arrive dans les prochains commits
-    spark.stop()
 
 
 def ecrire_logs_enrichis(enriched, paths):
