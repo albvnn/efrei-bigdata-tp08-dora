@@ -8,6 +8,7 @@ from pyspark.sql import functions as F
 
 from dora.audit import RunAudit
 from dora.config import Paths
+from dora.dora_metrics import dora_metrics, impact_deploiements, par_strategie, write_dora
 from dora.enrich import enrich
 from dora.hbase_export import export_for_hbase
 from dora.incidents import detect_incidents, write_incidents
@@ -135,7 +136,21 @@ def run(spark, args, paths, audit):
         for table, nb in export_for_hbase(enriched, incidents, kpi_app, paths, args.run_id).items():
             audit.output(spark, f"hbase_{table}", paths.hbase_export(table), nb)
 
-    # la suite (metriques dora...) arrive dans les prochains commits
+    # metriques dora : par application, et le detail par deploiement pour comparer les strategies
+    deploiements = impact_deploiements(enriched, incidents, refs).cache()
+    dora = dora_metrics(enriched, incidents, refs, deploiements).cache()
+    write_dora(dora, deploiements, paths)
+    nb_dora, nb_deploiements = dora.count(), deploiements.count()
+    print(f"dora_metrics : {nb_dora} applis -> {paths.dora_metrics}")
+    print(f"dora_deployments : {nb_deploiements} deploiements -> {paths.dora_deployments}")
+    audit.output(spark, "dora_metrics", paths.dora_metrics, nb_dora)
+    audit.output(spark, "dora_deployments", paths.dora_deployments, nb_deploiements)
+    for ligne in par_strategie(deploiements).collect():
+        print(
+            f"  {ligne['strategy']} : {ligne['nb_deployments']} deploiements, "
+            f"echec {ligne['change_failure_rate']:.0%}, "
+            f"5xx avant {ligne['error_rate_before']:.2%} / apres {ligne['error_rate_after']:.2%}"
+        )
 
 
 def ecrire_logs_enrichis(enriched, paths):

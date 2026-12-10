@@ -226,17 +226,34 @@ Une ligne par incident : heures anormales consécutives regroupées, ou journée
 
 ### dora_metrics (Parquet, non partitionné)
 
-Une ligne par application, calculée sur toute la période (les déploiements sont tous en janvier).
+Une ligne par application, calculée sur toute la période (les déploiements sont tous entre le 05/01 et le 20/01).
+Une appli utilise plusieurs stratégies selon les déploiements : on compte chacune au lieu d'en garder une seule.
 
 | Colonne | Type |
 |---|---|
-| `app_id`, `team_id`, `strategy` | STRING |
+| `app_id`, `team_id`, `criticality` | STRING |
 | `nb_deployments` | BIGINT |
-| `deploy_freq_per_week` | DOUBLE |
-| `nb_failed_deployments` | BIGINT (incident dans les 24 h après le déploiement) |
+| `nb_blue_green`, `nb_rolling`, `nb_canary` | BIGINT |
+| `deploy_freq_per_week` | DOUBLE (sur la fenêtre de déploiement, 15 jours) |
+| `nb_failed_deployments` | BIGINT (un incident commence dans les 24 h après le déploiement) |
 | `change_failure_rate` | DOUBLE |
 | `nb_incidents` | BIGINT |
-| `mttr_hours` | DOUBLE |
-| `error_rate_before_deploy`, `error_rate_after_deploy` | DOUBLE (fenêtre de 24 h) |
+| `mttr_hours` | DOUBLE (tous les incidents, ceux de type `jour` comptent 24 h) |
+| `mttr_hours_hourly` | DOUBLE (incidents de type `heure` seulement) |
+| `error_rate_before_deploy`, `error_rate_after_deploy` | DOUBLE (moyenne sur les déploiements, 24 h avant / après) |
 
 Le lead time for changes n'est pas calculable : il n'y a pas de date de commit dans les données.
+
+### dora_deployments (Parquet, non partitionné)
+
+Une ligne par déploiement (48), pour comparer les stratégies.
+
+| Colonne | Type |
+|---|---|
+| `deployment_id`, `app_id`, `build_version`, `strategy` | STRING |
+| `deployed_at` | TIMESTAMP |
+| `nb_events_before`, `nb_events_after` | BIGINT (24 h avant / après) |
+| `error_rate_before`, `error_rate_after`, `error_rate_delta` | DOUBLE |
+| `nb_incidents_24h` | BIGINT |
+| `first_incident_id` | STRING |
+| `is_failed` | BOOLEAN |

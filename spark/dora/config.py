@@ -51,6 +51,10 @@ class Paths:
     def dora_metrics(self):
         return self._chemin("processed", "dora_metrics")
 
+    @property
+    def dora_deployments(self):
+        return self._chemin("processed", "dora_deployments")
+
     def hbase_export(self, table):
         if table not in HBASE_TABLES:
             raise ValueError(f"table hbase inconnue : {table}")
