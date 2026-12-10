@@ -17,3 +17,9 @@ MSCK REPAIR TABLE dora.logs_raw SYNC PARTITIONS;
 
 -- verification : 90 partitions sur le jeu Docker, de year=2025/month=12/day=01 a year=2026/month=02/day=28
 SHOW PARTITIONS dora.logs_raw;
+
+-- zone audit : un dossier par run (run_id=...), une partition de plus a chaque execution du pipeline
+MSCK REPAIR TABLE dora.audit_rejects SYNC PARTITIONS;
+MSCK REPAIR TABLE dora.audit_runs SYNC PARTITIONS;
+
+SHOW PARTITIONS dora.audit_runs;
