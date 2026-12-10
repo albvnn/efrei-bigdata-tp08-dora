@@ -51,6 +51,50 @@ WHERE event_date = DATE '2026-01-15';
 -- conclusion : toujours filtrer sur year/month/day dans logs_raw. C'est pour ca qu'en zone processed,
 -- logs_enriched est partitionnee directement par event_date (voir docs/partitionnement.md) :
 -- la colonne qu'on filtre naturellement est aussi la colonne de partition.
+
+-- ===== meme exercice sur logs_enriched (Parquet, partitionnee par event_date) =====
+-- spark ecrit un fichier par jour, trie par app_id puis event_ts (sortWithinPartitions)
+
+-- C. filtre sur la partition seule -> 1 partition lue
+SELECT count(*)                                              AS nb_events,
+       sum(CASE WHEN is_server_error THEN 1 ELSE 0 END)      AS nb_5xx
+FROM dora.logs_enriched
+WHERE event_date = '2026-01-15';
+
+-- resultat observe : 10 000 evenements, 772 en 5xx, 13 s
+
+-- D. partition + app_id -> toujours 1 partition, et dans le fichier Parquet seules les lignes
+-- de payment-api sont gardees. Les fichiers sont tries par app_id, donc les stats min/max de chaque
+-- row group permettent en theorie de sauter les autres applis. Ici un fichier fait ~1 Mo,
+-- donc un seul row group : le gain vient surtout de la partition.
+SELECT count(*)                                              AS nb_events,
+       sum(CASE WHEN is_server_error THEN 1 ELSE 0 END)      AS nb_5xx
+FROM dora.logs_enriched
+WHERE event_date = '2026-01-15' AND app_id = 'payment-api';
+
+-- resultat observe : 835 evenements, 58 en 5xx, 17 s
+
+-- E. app_id seul -> app_id n'est pas une partition, Hive lit les 90 partitions
+SELECT count(*)                                              AS nb_events,
+       sum(CASE WHEN is_server_error THEN 1 ELSE 0 END)      AS nb_5xx
+FROM dora.logs_enriched
+WHERE app_id = 'payment-api';
+
+-- resultat observe : 74 785 evenements, 6 247 en 5xx (meme total que q02 sur les logs bruts), 18 s
+
+-- preuve dans le plan, comme pour A et B
+EXPLAIN DEPENDENCY
+SELECT count(*) FROM dora.logs_enriched
+WHERE event_date = '2026-01-15' AND app_id = 'payment-api';
+
+EXPLAIN DEPENDENCY
+SELECT count(*) FROM dora.logs_enriched
+WHERE app_id = 'payment-api';
+
+-- resultat observe : 1 partition pour la premiere (event_date=2026-01-15), 90 pour la seconde
+-- les durees C, D, E sont proches (13 a 18 s) : avec 89 Mo au total, c'est le lancement du job mr
+-- qui prend presque tout le temps. Parquet aide aussi E : seules les colonnes app_id et is_server_error
+-- sont lues dans les 90 fichiers. La difference se verrait sur un vrai volume, ou sur le cluster.
 --
--- la partie logs_enriched (pruning sur event_date, puis event_date + app_id, puis app_id seul)
--- sera ajoutee une fois la table processed creee (hive/04_processed_tables.sql).
+-- conclusion logs_enriched : filtrer d'abord sur event_date. Pour une question sur une appli
+-- sur toute la periode, passer par kpi_app_daily (1 080 lignes) plutot que par les logs.
