@@ -9,8 +9,8 @@ Tout se relance avec une seule commande, `scripts/run_all.sh`, sur Docker comme 
 | Membre | Partie |
 |---|---|
 | Alban | ingestion HDFS, schémas, lecture, règles de qualité, audit, `run_all.sh`, README |
-| Mathieu | session Spark, enrichissement, KPIs, incidents, métriques DORA, tables Hive `processed`, résultats et analyse |
-| Noah | tables Hive brutes et référentiels, contrôle des partitions, requêtes de démo, modèle et chargement HBase, slides |
+| Mathieu | partitionnement et écriture Parquet, KPIs, incidents, métriques DORA, scripts et tables Hive, résultats et analyse |
+| Noah | session Spark et réglages, jointures avec les référentiels, tables Hive brutes et référentiels, contrôle des partitions, requêtes de démo, modèle et chargement HBase, slides |
 
 ## Prérequis
 
